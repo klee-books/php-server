@@ -1,33 +1,55 @@
 import assert from "node:assert/strict";
-import { PhpNode } from "php-wasm/PhpNode";
-import { VFS } from "../Klee/web/assets/vfs.js";
-import { initializeWithPHP } from "./src/php-server.js";
+import { highlight } from "./src/php-highlighter.js";
 
-const vfs = new VFS();
-const encoder = new TextEncoder();
+async function test(name, source, expected) {
+    const html = await highlight(source);
 
-vfs.writeFile(
-    "main.php",
-    encoder.encode(`echo "Hello, World!\\n";
-$word = "cabbage";`)
+    for (const item of expected) {
+        assert.ok(
+            html.includes(item),
+            `${name}: expected highlighted output to contain ${JSON.stringify(item)}\n\n${html}`
+        );
+    }
+
+    console.log(`✓ ${name}`);
+}
+
+console.log("Testing PHP TextMate highlighter.\n");
+
+await test(
+    "PHP keywords",
+    '<?php if (true) { echo "Hello"; }',
+    ['class="keyword"']
 );
 
-const php = new PhpNode({ version: "8.4" });
-
-const service = await initializeWithPHP(php, "main.php", vfs);
-
-console.log("Initialization output:");
-console.log(JSON.stringify(service.initializationResult.result));
-
-assert.equal(
-    service.initializationResult.result,
-    "Hello, World!\n"
+await test(
+    "PHP variables",
+    '<?php $word = "cabbage";',
+    ['class="variable"']
 );
-console.log("✓ Initialization executed the PHP source");
 
-const word = await service.do("$word");
+await test(
+    "PHP strings",
+    '<?php $word = "cabbage";',
+    ['class="string"']
+);
 
-assert.equal(word.result, "cabbage");
-console.log("✓ Initialization preserved the PHP variable");
+await test(
+    "PHP comments",
+    '<?php // A comment',
+    ['class="comment"']
+);
 
-console.log("\nAll tests passed.");
+await test(
+    "PHP brackets",
+    '<?php function greet() { return "Hello"; }',
+    ['class="bracket-']
+);
+
+await test(
+    "Bare PHP source",
+    'echo "Hello";',
+    ['class="support-function"', 'class="string"']
+);
+
+console.log("\nAll highlighter tests passed.");

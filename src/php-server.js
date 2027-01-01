@@ -1,5 +1,6 @@
 import { PhpWeb } from "php-wasm/PhpWeb.mjs";
 import { mountVFS } from "./vfs.js";
+import { highlight as highlightPHP } from "./php-highlighter.js";
 
 export async function initializePHP(php, vfs) {
     const runtime = await php.binary;
@@ -83,7 +84,7 @@ async function createService(php, filepath, vfs) {
         do: execute,
         say: execute,
         highlight(source) {
-            return source;
+            return highlightPHP(source);
         }
     };
 }
@@ -102,7 +103,7 @@ function syntaxOnlyService() {
         do: syntaxOnly,
         say: syntaxOnly,
         highlight(source) {
-            return source;
+            return highlightPHP(source);
         }
     };
 }
