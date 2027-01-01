@@ -36,8 +36,39 @@ async function createService(php, filepath, vfs) {
     }
 
     async function execute(source) {
+        // PHP statements and multi-line input must use run().
+        const isScript =
+            /;\s*$/.test(source.trim()) ||
+            /[\r\n]/.test(source) ||
+            /^\s*(echo|print|if|else|elseif|foreach|for|while|do|switch|try|throw|return|unset|global|function|class)\b/i.test(source);
+
+        if (!isScript) {
+            return {
+                result: await php.exec(source),
+                errorReport: []
+            };
+        }
+
+        let result = "";
+
+        const onOutput = event => {
+            result += event.detail;
+        };
+
+        php.addEventListener("output", onOutput);
+
+        try {
+            const script = /^\s*<\?(php|=)/i.test(source)
+                ? source
+                : "<?php\n" + source;
+
+            await php.run(script);
+        } finally {
+            php.removeEventListener("output", onOutput);
+        }
+
         return {
-            result: await php.exec(source),
+            result,
             errorReport: []
         };
     }
