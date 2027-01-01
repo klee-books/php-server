@@ -10,7 +10,7 @@ export default defineConfig({
         lib: {
             entry: "klee-server.js",
             formats: ["es"],
-            fileName: "klee-server.js"
+            fileName: "klee-server"
         },
 
         rolldownOptions: {
