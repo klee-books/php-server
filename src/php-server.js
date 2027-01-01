@@ -7,8 +7,33 @@ export async function initializePHP(php, vfs) {
     return php;
 }
 
-async function createService(php, vfs) {
+async function createService(php, filepath, vfs) {
     await initializePHP(php, vfs);
+
+    async function runScript(source) {
+        let result = "";
+
+        const onOutput = event => {
+            result += event.detail;
+        };
+
+        php.addEventListener("output", onOutput);
+
+        try {
+            if (!/^\s*<\?(php|=)/i.test(source)) {
+                source = "<?php\n" + source;
+            }
+
+            await php.run(source);
+        } finally {
+            php.removeEventListener("output", onOutput);
+        }
+
+        return {
+            result,
+            errorReport: []
+        };
+    }
 
     async function execute(source) {
         return {
@@ -17,11 +42,12 @@ async function createService(php, vfs) {
         };
     }
 
+    const decoder = new TextDecoder();
+    const source = decoder.decode(vfs.readFile(filepath));
+    const initializationResult = await runScript(source);
+
     return {
-        initializationResult: {
-            result: "",
-            errorReport: []
-        },
+        initializationResult,
         errorReport: [],
         do: execute,
         say: execute,
@@ -31,33 +57,37 @@ async function createService(php, vfs) {
     };
 }
 
+function syntaxOnlyService() {
+    const syntaxOnly = () => {
+        throw new Error("Cannot execute code in a syntax-only service");
+    };
+
+    return {
+        initializationResult: {
+            result: "",
+            errorReport: []
+        },
+        errorReport: [],
+        do: syntaxOnly,
+        say: syntaxOnly,
+        highlight(source) {
+            return source;
+        }
+    };
+}
+
 export async function initializeWithPHP(php, filepath, vfs) {
     if (vfs === null) {
-        const syntaxOnly = () => {
-            throw new Error("Cannot execute code in a syntax-only service");
-        };
-
-        return {
-            initializationResult: {
-                result: "",
-                errorReport: []
-            },
-            errorReport: [],
-            do: syntaxOnly,
-            say: syntaxOnly,
-            highlight(source) {
-                return source;
-            }
-        };
+        return syntaxOnlyService();
     }
 
-    return createService(php, vfs);
+    return createService(php, filepath, vfs);
 }
 
 export async function initialize(filepath, vfs) {
     if (vfs === null) {
-        return initializeWithPHP(null, filepath, null);
+        return syntaxOnlyService();
     }
 
-    return initializeWithPHP(new PhpWeb(), filepath, vfs);
+    return createService(new PhpWeb(), filepath, vfs);
 }
